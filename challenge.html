@@ -1,0 +1,78 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Netiquette Challenge</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 0; background: #f0f0f0; }
+    #chat-container { width: 90%; max-width: 800px; margin: 0 auto; padding: 1rem; background: white; }
+    #scoreboard { border: 1px solid #ccc; padding: 0.5rem; margin-bottom: 1rem; }
+    #messages { height: 300px; overflow-y: auto; border: 1px solid #ccc; margin-bottom: 1rem; padding: 0.5rem; }
+    #input-area { display: flex; }
+    #input-area input { flex: 1; padding: 0.5rem; }
+    #input-area button { padding: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div id="chat-container">
+    <h1>💬 Netiquette Challenge</h1>
+    <div id="scoreboard"><strong>🏆 Rangliste:</strong><ul id="ranking"></ul></div>
+    <div id="messages"></div>
+    <div id="input-area">
+      <input type="text" id="messageInput" placeholder="Schreibe deine Nachricht hier..." />
+      <button onclick="sendMessage()">Senden</button>
+    </div>
+    <p><strong>Regeln:</strong> Höflich schreiben = Pluspunkte. Unhöflich = Minuspunkte. Schreibe in der Ich-Form!</p>
+  </div>
+
+  <script>
+    const politeWords = ["bitte", "danke", "entschuldigung", "gern", "könnte", "würde"];
+    const rudeWords = ["blöd", "halt die klappe", "idiot", "arsch", "fick", "scheiße", "hure", "spast", "wichser"];
+    const scores = {};
+    const messagesDiv = document.getElementById("messages");
+    const rankingUl = document.getElementById("ranking");
+
+    function updateRanking() {
+      rankingUl.innerHTML = "";
+      const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+      sorted.forEach(([name, score]) => {
+        const li = document.createElement("li");
+        li.textContent = `${name}: ${score} Punkte`;
+        rankingUl.appendChild(li);
+      });
+    }
+
+    function checkMessage(text) {
+      const msg = text.toLowerCase();
+      let score = 0;
+      if (rudeWords.some(word => msg.includes(word))) score -= 2;
+      if (politeWords.some(word => msg.includes(word))) score += 1;
+      if (msg.startsWith("ich ")) score += 1;
+      return score;
+    }
+
+    function sendMessage() {
+      const input = document.getElementById("messageInput");
+      const text = input.value.trim();
+      if (!text) return;
+
+      const username = "Schüler";  // Optional: durch Login ersetzen
+      const scoreChange = checkMessage(text);
+
+      if (!scores[username]) scores[username] = 0;
+      scores[username] += scoreChange;
+
+      const msg = document.createElement("div");
+      msg.textContent = `${username}: ${text}`;
+      if (scoreChange < 0) msg.style.color = "red";
+      if (scoreChange > 0) msg.style.color = "green";
+      messagesDiv.appendChild(msg);
+
+      updateRanking();
+      input.value = "";
+    }
+  </script>
+</body>
+</html>
