@@ -813,12 +813,7 @@ const supabaseUrl = 'https://gryhqfsokeqjmraolbgr.supabase.co';
 const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdyeWhxZnNva2Vxam1yYW9sYmdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAxNzQ3OTQsImV4cCI6MjA3NTc1MDc5NH0.nDAVsUiA2zAXq3GnsHeCthDnvSfhMwvnky3gJPYzyFc';
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-let username = localStorage.getItem("chat_username");
-if (!username) {
-  username = prompt("Bitte gib deinen Namen ein:");
-  if (!username) username = "Anonym";
-  localStorage.setItem("chat_username", username);
-}
+const username = localStorage.getItem("chat_username") || "Anonym";
 
 const politeWords = ["bitte", "danke", "gern", "entschuldigung"];
 const rudeWords = ["blöd", "dumm", "arsch", "idiot", "scheiße"];
