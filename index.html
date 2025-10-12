@@ -338,5 +338,30 @@ button.primary:disabled{opacity:.6;cursor:not-allowed}
   }
 })();
 </script>
+
+<script>
+(function(){
+  function $(id){ return document.getElementById(id); }
+  var cls = $("cls");
+  var nick = $("nick");
+  var btn = $("joinBtn") || $("openChallenge"); // tolerant zu alten IDs
+
+  if (!btn) return;
+
+  function sanitize(s){ return String(s||"").trim().slice(0,24); }
+
+  btn.addEventListener("click", function(){
+    var room = sanitize(cls && cls.value);
+    var name = sanitize(nick && nick.value);
+    if(!room || !name){ alert("Bitte Klasse/Raum und Name eingeben."); return; }
+    try {
+      localStorage.setItem("netiq.room", room);
+      localStorage.setItem("netiq.name", name);
+    } catch(e){}
+    var url = "challenge.html?cls=" + encodeURIComponent(room) + "&nick=" + encodeURIComponent(name);
+    window.location.href = url;
+  });
+})();
+</script>
 </body>
 </html>
