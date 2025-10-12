@@ -1,199 +1,289 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Schüler-Chat (5a–10b) – Ready</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Klassen-Chat (5a–9b) – Realtime (Dropdown)</title>
   <style>
-    :root { --gap: 14px; --border: #e5e7eb; --muted:#6b7280; --bg:#ffffff; }
-    * { box-sizing: border-box; }
-    html, body { height: 100%; }
-    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif; margin: 0; background: #f8fafc; color:#0f172a; }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
-    .card { background: var(--bg); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
-    .row { display: flex; gap: var(--gap); align-items: center; flex-wrap: wrap; }
-    .muted { color: var(--muted); font-size: .94rem; }
-    .pill { display:inline-block; padding: 6px 10px; border:1px solid var(--border); border-radius: 999px; background: #fff; }
-    label { font-weight: 600; font-size: .95rem; }
-    input[type="text"] { padding: 12px 14px; border:1px solid var(--border); border-radius: 12px; background:#fff; min-width: 200px; }
-    button { padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: #f1f5f9; cursor: pointer; font-weight: 600; }
-    button:hover { background: #e2e8f0; }
-    #viewPick, #viewChat { display: none; }
-    #viewPick.active, #viewChat.active { display: block; }
-    .sliderRow { align-items: center; gap: 16px; }
-    input[type="range"] { width: 280px; accent-color: #0ea5e9; }
-    .seg { display: inline-flex; border:1px solid var(--border); border-radius: 12px; overflow: hidden; }
-    .seg button { background:#fff; border:0; padding:10px 16px; }
-    .seg button.active { background:#0ea5e9; color:#fff; }
-    #messages { height: 50vh; overflow:auto; padding-right: 8px; }
-    .line { padding: 8px 0; border-bottom: 1px dashed #e2e8f0; }
-    .line:last-child { border-bottom: 0; }
-    .topbar { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+    :root{
+      --bg:#0f172a; --panel:#111827; --soft:#1f2937; --text:#e5e7eb; --muted:#9ca3af;
+      --accent:#3b82f6; --accent2:#60a5fa; --border:#22324a;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;font-family: system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text);background: radial-gradient(1200px 800px at 20% -10%, #1e293b 0%, #0b1222 40%, #070b15 100%), var(--bg);
+      min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;
+    }
+    .app{width:min(1100px,100%);border:1px solid #1f2937;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+    header{padding:16px 20px;background:linear-gradient(90deg, rgba(59,130,246,.15), rgba(16,185,129,.12));border-bottom:1px solid #1f2937;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    header h1{margin:0;font-size:18px;letter-spacing:.3px}
+    header .badge{font-size:12px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:360px 1fr;min-height:560px}
+    .panel{background:rgba(17,24,39,.6);backdrop-filter:blur(4px);border-right:1px solid #1f2937;padding:20px}
+    .field{margin-bottom:18px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+    input[type="text"]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid #263346;background:#0b1322;color:var(--text);outline:none}
+    .room-pill{margin-top:8px;display:inline-flex;align-items:center;gap:8px;background:#0b1322;border:1px solid #263346;padding:8px 12px;border-radius:999px;font-weight:600;letter-spacing:.4px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 14px;border-radius:10px;border:1px solid #1f2a3f;cursor:pointer;color:white;background:linear-gradient(180deg, var(--accent), var(--accent2));font-weight:600}
+    .btn.block{width:100%}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.3}
+    .chat{background:rgba(2,6,17,.5);display:flex;flex-direction:column;min-height:560px}
+    .chat-head{padding:14px 18px;border-bottom:1px solid #1f2937;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .tag{padding:6px 10px;border:1px solid #253247;border-radius:999px;background:#0b1322;font-size:12px}
+    .presence{font-size:12px;color:var(--muted)}
+    .messages{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+    .msg{max-width:70%;padding:10px 12px;border-radius:12px;border:1px solid #233047;background:#0b1322;line-height:1.35;word-wrap:break-word;white-space:pre-wrap}
+    .me{align-self:flex-end;background:linear-gradient(180deg, rgba(59,130,246,.15), rgba(59,130,246,.08));border-color:#1e3a8a}
+    .meta{font-size:11px;color:var(--muted);margin-bottom:4px}
+    .composer{display:flex;gap:10px;border-top:1px solid #1f2937;padding:12px}
+    .composer input{flex:1}
+    .leave{background:transparent;border:1px solid #374151;color:#cbd5e1;border-radius:8px;padding:8px 10px;cursor:pointer}
+    @media (max-width: 900px){ .grid{grid-template-columns:1fr} .panel{border-right:none;border-bottom:1px solid #1f2937} }
+
+    /* Dropdown (Variante B, stilisiert) */
+    .dropdown{position:relative}
+    .dd-button{
+      width:100%; display:flex; align-items:center; justify-content:space-between;
+      padding:12px 14px; border-radius:10px; border:1px solid var(--border);
+      background:#0b1322; color:var(--text); cursor:pointer; font-weight:600;
+    }
+    .dd-caret{margin-left:12px; border:6px solid transparent; border-top-color:#9ca3af}
+    .dd-menu{position:absolute; left:0; right:0; top:calc(100% + 8px);
+      background:#0b1322; border:1px solid var(--border); border-radius:12px; padding:8px;
+      display:none; z-index:20; box-shadow:0 20px 60px rgba(0,0,0,.55);
+    }
+    .dd-menu.open{display:block}
+    .dd-grid{display:grid; grid-template-columns:repeat(5, 1fr); gap:8px}
+    .dd-item{
+      padding:10px 0; border:1px solid #22324a; background:#0f1a2d; color:#e5e7eb; border-radius:10px;
+      cursor:pointer; font-weight:700; text-align:center;
+    }
+    .dd-item[aria-checked="true"]{outline:2px solid #3b82f6; border-color:#3b82f6}
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <!-- View 1: Raum wählen -->
-    <section id="viewPick" class="card active">
-      <h2 style="margin:0 0 10px 0;">Raum wählen</h2>
-      <p class="muted" style="margin-top:0;">Wähle Klasse (5–10) über den Schieberegler und A/B per Knopf. Gib deinen Nicknamen ein und starte.</p>
-      <div class="row sliderRow" style="margin-top: 6px;">
-        <label for="gradeSlider">Klasse:</label>
-        <input id="gradeSlider" type="range" min="5" max="10" step="1" value="5">
-        <div id="gradeValue" class="pill">5</div>
-        <div class="seg" role="tablist" aria-label="Klassen-Zug">
-          <button type="button" class="tab active" data-sec="a" aria-selected="true">A</button>
-          <button type="button" class="tab" data-sec="b" aria-selected="false">B</button>
-        </div>
-        <div class="pill" id="previewRoom">Raum: 5a</div>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Klassen-Chat (5a–9b)</h1>
+        <div class="badge">Echtzeit-Räume mit Supabase Realtime</div>
       </div>
-
-      <div class="row" style="margin-top: 10px;">
-        <label for="nickInput">Nickname:</label>
-        <input id="nickInput" type="text" placeholder="z. B. Maxi" autocomplete="nickname">
-        <button id="btnEnter" class="right">Raum betreten</button>
-      </div>
-    </section>
-
-    <!-- View 2: Chat -->
-    <section id="viewChat" class="card">
-      <div class="topbar">
-        <div>
-          <strong>Raum:</strong> <span id="roomName" class="pill">—</span>
-          &nbsp;&nbsp;
-          <strong>Nick:</strong> <span id="nickName" class="pill">—</span>
+      <button id="leaveBtn" class="leave" title="Raum verlassen" style="display:none">Raum verlassen</button>
+    </header>
+    <div class="grid">
+      <!-- Lobby / Einstellungen -->
+      <aside class="panel" id="lobby">
+        <div class="field">
+          <label>Raum auswählen</label>
+          <div class="dropdown" id="roomDropdown">
+            <button class="dd-button" id="ddToggle" aria-haspopup="true" aria-expanded="false">
+              <span><strong id="ddLabel">5a</strong></span>
+              <span class="dd-caret" aria-hidden="true"></span>
+            </button>
+            <div class="dd-menu" id="ddMenu" role="menu" aria-label="Räume">
+              <div class="dd-grid">
+                <button class="dd-item" role="menuitemradio" aria-checked="false" data-room="5a">5a</button>
+<button class="dd-item" role="menuitemradio" aria-checked="false" data-room="5b">5b</button>
+<button class="dd-item" role="menuitemradio" aria-checked="false" data-room="6a">6a</button>
+<button class="dd-item" role="menuitemradio" aria-checked="false" data-room="6b">6b</button>
+<button class="dd-item" role="menuitemradio" aria-checked="false" data-room="7a">7a</button>
+<button class="dd-item" role="menuitemradio" aria-checked="false" data-room="7b">7b</button>
+<button class="dd-item" role="menuitemradio" aria-checked="false" data-room="8a">8a</button>
+<button class="dd-item" role="menuitemradio" aria-checked="false" data-room="8b">8b</button>
+<button class="dd-item" role="menuitemradio" aria-checked="false" data-room="9a">9a</button>
+<button class="dd-item" role="menuitemradio" aria-checked="false" data-room="9b">9b</button>
+              </div>
+            </div>
+          </div>
+          <div class="room-pill">Aktueller Raum: <span id="roomLabel">5a</span></div>
         </div>
-        <div id="presence" class="muted">Online: —</div>
-        <div class="right">
-          <button id="btnSwitch">Raum wechseln</button>
+
+        <div class="field">
+          <label for="nick">Nickname (wird im Chat angezeigt)</label>
+          <input id="nick" type="text" maxlength="18" placeholder="z. B. MaxM oder Sternchen07"/>
         </div>
-      </div>
 
-      <div id="messages" class="card" style="margin-top:14px;"></div>
+        <div class="field">
+          <button id="joinBtn" class="btn block">Raum betreten</button>
+          <div class="hint">
+            Beim Betreten wird ein eigener Kanal für den Raum geöffnet.
+            Nachrichten sind live sichtbar, ohne zusätzliche Server-Konfiguration.
+          </div>
+        </div>
+        <div class="hint">Tipp: Bitte keine Klarnamen verwenden.</div>
+        <div class="hint">Moderation/Filter kannst du später ergänzen – diese Basisversion fokussiert auf die stabile Echtzeit-Funktion.</div>
+      </aside>
 
-      <form id="chatForm" class="row card" autocomplete="off" style="margin-top:14px;">
-        <input id="chatInput" type="text" placeholder="Nachricht schreiben …">
-        <button type="submit">Senden</button>
-      </form>
-    </section>
+      <!-- Chatbereich -->
+      <section class="chat" id="chat" style="display:none">
+        <div class="chat-head">
+          <div>
+            <div class="tag">Raum: <span id="roomTag">5a</span></div>
+          </div>
+          <div class="presence" id="presenceInfo">Online: –</div>
+        </div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div class="composer">
+          <input id="text" type="text" maxlength="300" placeholder="Nachricht schreiben und Enter drücken …"/>
+          <button id="sendBtn" class="btn" style="width:auto;min-width:120px">Senden</button>
+        </div>
+      </section>
+    </div>
   </div>
 
-  <script type="module">
-    // ====== Helpers ======
-    const $ = (sel, root=document) => root.querySelector(sel);
-    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
-    const clean = (s) => (s == null ? "" : String(s)).trim();
-
-    // ====== UI elements ======
-    const viewPick = $("#viewPick");
-    const viewChat = $("#viewChat");
-    const gradeSlider = $("#gradeSlider");
-    const gradeValue = $("#gradeValue");
-    const segButtons = $$(".seg .tab");
-    const previewRoom = $("#previewRoom");
-    const nickInput = $("#nickInput");
-    const btnEnter = $("#btnEnter");
-    const chatForm = $("#chatForm");
-    const chatInput = $("#chatInput");
-    const messages = $("#messages");
-    const roomName = $("#roomName");
-    const nickName = $("#nickName");
-    const presence = $("#presence");
-    const btnSwitch = $("#btnSwitch");
-
-    // ====== Room selection state ======
-    let section = "a";
-    let grade = 5;
-    let ROOM = "";
-    let NICK = "";
-
-    // Initialize controls
-    gradeSlider.addEventListener("input", () => {
-      grade = Number(gradeSlider.value);
-      gradeValue.textContent = String(grade);
-      previewRoom.textContent = `Raum: ${grade}${section}`;
-    });
-    segButtons.forEach(btn => {
-      btn.addEventListener("click", () => {
-        section = btn.dataset.sec;
-        segButtons.forEach(b => {
-          const on = b === btn;
-          b.classList.toggle("active", on);
-          b.setAttribute("aria-selected", on ? "true" : "false");
-        });
-        previewRoom.textContent = `Raum: ${grade}${section}`;
-      });
-    });
-
-    // ====== Supabase constants (embedded) ======
+  <!-- Supabase JS -->
+  <script src="https://unpkg.com/@supabase/supabase-js@2.46.1/dist/umd/supabase.js" integrity="" crossorigin="anonymous"></script>
+  <script>
+    // === Einstellungen ===
     const SUPABASE_URL = "https://gryhqfsokeqjmraolbgr.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdyeWhxZnNva2Vxam1yYW9sYmdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAxNzQ3OTQsImV4cCI6MjA3NTc1MDc5NH0.nDAVsUiA2zAXq3GnsHeCthDnvSfhMwvnky3gJPYzyFc";
 
-    // ====== Supabase Realtime ======
-    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/esm/index.js";
-    let sb = null, channel = null;
+    const rooms = ["5a","5b","6a","6b","7a","7b","8a","8b","9a","9b"];
+    let currentRoom = rooms[0];
+    let nickname = null;
 
-    function renderLine({nick, text, ts}){
-      const d = document.createElement("div");
-      d.className = "line";
-      const stamp = ts ? new Date(ts).toLocaleTimeString() : "";
-      d.textContent = stamp ? `[${stamp}] ${nick}: ${text}` : `${nick}: ${text}`;
-      messages.appendChild(d);
-      messages.scrollTop = messages.scrollHeight;
+    const lobby = document.getElementById("lobby");
+    const chat = document.getElementById("chat");
+    const roomLabel = document.getElementById("roomLabel");
+    const roomTag = document.getElementById("roomTag");
+    const joinBtn = document.getElementById("joinBtn");
+    const leaveBtn = document.getElementById("leaveBtn");
+    const messagesEl = document.getElementById("messages");
+    const textInput = document.getElementById("text");
+    const sendBtn = document.getElementById("sendBtn");
+    const nickInput = document.getElementById("nick");
+    const presenceInfo = document.getElementById("presenceInfo");
+
+    // Dropdown elements
+    const ddToggle = document.getElementById("ddToggle");
+    const ddMenu = document.getElementById("ddMenu");
+    const ddLabel = document.getElementById("ddLabel");
+    const ddItems = Array.from(document.querySelectorAll(".dd-item"));
+
+    let supabaseClient = null;
+    let channel = null;
+    let presenceTimer = null;
+
+    function ensureClient(){
+      if(!supabaseClient){
+        supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { realtime: { params: { eventsPerSecond: 10 } } });
+      }
+      return supabaseClient;
     }
 
-    async function startRealtime(){
-      if (window.__rt_started) return;
-      if (!ROOM || !NICK) return;
-      window.__rt_started = true;
-
-      sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession:false } });
-      channel = sb.channel(`room:${ROOM}`, { config: { broadcast:{ self:true }, presence:{ key:NICK } } });
-
-      channel.on("broadcast", { event:"msg" }, (payload)=>{
-        const { nick, text, ts } = payload.payload || {};
-        if (text) renderLine({ nick: nick || "?", text, ts: ts || Date.now() });
-      });
-
-      channel.on("presence", { event:"sync" }, ()=>{
-        const state = channel.presenceState();
-        const members = Object.keys(state);
-        presence.textContent = members.length ? `Online: ${members.join(", ")}` : "Online: —";
-      });
-
-      await channel.subscribe((status)=>{ if (status === "SUBSCRIBED") channel.track({ nick:NICK, since:Date.now() }); });
-
-      chatForm.addEventListener("submit", async (ev)=>{
-        ev.preventDefault();
-        const msg = clean(chatInput.value);
-        if (!msg) return;
-        await channel.send({ type:"broadcast", event:"msg", payload:{ room:ROOM, nick:NICK, text:msg, ts:Date.now() } });
-        chatInput.value = "";
-      });
+    function toggleUI(inRoom){
+      lobby.style.display = inRoom ? "none" : "block";
+      chat.style.display = inRoom ? "flex" : "none";
+      leaveBtn.style.display = inRoom ? "inline-block" : "none";
     }
 
-    // ====== Enter room ======
-    btnEnter.addEventListener("click", async () => {
-      const nick = clean(nickInput.value);
-      if (!nick) { alert("Bitte Nickname eingeben."); return; }
-      NICK = nick;
-      const sec = document.querySelector('.seg .tab.active')?.dataset.sec || 'a';
-      const val = Number(gradeSlider.value) || 5;
-      ROOM = String(val) + String(sec);
-      roomName.textContent = ROOM;
-      nickName.textContent = NICK;
-      document.title = `[${ROOM} • ${NICK}] Schüler-Chat`;
-      await startRealtime();
-      viewPick.classList.remove("active");
-      viewChat.classList.add("active");
-      chatInput.focus();
+    function appendMessage({nick, text, ts}, mine=false){
+      const wrap = document.createElement("div");
+      wrap.className = "msg" + (mine ? " me": "");
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const time = new Date(ts || Date.now()).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+      meta.textContent = nick + " • " + time;
+      const body = document.createElement("div");
+      body.textContent = text;
+      wrap.appendChild(meta); wrap.appendChild(body);
+      messagesEl.appendChild(wrap);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function setPresence(count){ presenceInfo.textContent = "Online: " + count; }
+    async function refreshPresenceCount(){
+      if(!channel) return;
+      try{
+        const presenceState = channel.presenceState();
+        let count = 0;
+        for(const key in presenceState){ count += presenceState[key]?.length || 0; }
+        setPresence(count);
+      }catch{}
+    }
+
+    // Dropdown behavior
+    function openDropdown(){ ddMenu.classList.add("open"); ddToggle.setAttribute("aria-expanded","true"); }
+    function closeDropdown(){ ddMenu.classList.remove("open"); ddToggle.setAttribute("aria-expanded","false"); }
+    ddToggle.addEventListener("click", (e)=>{
+      e.stopPropagation();
+      if(ddMenu.classList.contains("open")) closeDropdown(); else openDropdown();
+    });
+    document.addEventListener("click", ()=> closeDropdown());
+    document.addEventListener("keydown", (e)=>{ if(e.key==="Escape") closeDropdown(); });
+
+    function selectRoom(room){
+      currentRoom = room;
+      ddLabel.textContent = room;
+      roomLabel.textContent = room;
+      roomTag.textContent = room;
+      ddItems.forEach(btn => btn.setAttribute("aria-checked", String(btn.dataset.room === room)));
+      closeDropdown();
+    }
+    ddItems.forEach(btn => {
+      btn.addEventListener("click", (e)=>{
+        e.stopPropagation();
+        selectRoom(btn.dataset.room);
+      });
+    });
+    // init
+    selectRoom(currentRoom);
+
+    // Join
+    let channelRef = null;
+    joinBtn.addEventListener("click", async () => {
+      const nick = nickInput.value.trim();
+      if(!nick){ nickInput.focus(); return; }
+      nickname = nick;
+      const client = ensureClient();
+
+      if(channelRef){ try{ await channelRef.unsubscribe(); }catch{} channelRef = null; }
+
+      const chName = "room:" + currentRoom;
+      const channelOptions = { config: { presence: { key: nick + ":" + (Math.random().toString(36).slice(2,7)) } } };
+      const ch = client.channel(chName, channelOptions);
+      channelRef = ch;
+
+      ch.on("broadcast", { event:"message" }, (payload)=>{
+        const data = payload.payload || {};
+        if(!data.nick || !data.text) return;
+        appendMessage({nick: data.nick, text: data.text, ts: data.ts}, data.nick===nickname);
+      });
+      ch.on("presence", { event:"sync" }, ()=> refreshPresenceCount());
+
+      await ch.subscribe((status)=>{
+        if(status === "SUBSCRIBED"){
+          ch.track({ user_id: (crypto.randomUUID && crypto.randomUUID()) || Math.random().toString(36).slice(2), nick: nickname, room: currentRoom });
+          toggleUI(true);
+          messagesEl.innerHTML = "";
+          textInput.focus();
+          refreshPresenceCount();
+          if(presenceTimer) clearInterval(presenceTimer);
+          presenceTimer = setInterval(refreshPresenceCount, 5000);
+        }
+      });
     });
 
-    btnSwitch.addEventListener("click", () => {
-      viewChat.classList.remove("active");
-      viewPick.classList.add("active");
-      window.__rt_started = false;
-      try { channel && channel.unsubscribe(); } catch {}
+    // Send
+    async function sendMessage(){
+      const text = textInput.value.trim();
+      if(!text || !channelRef) return;
+      const msg = { nick: nickname, text, ts: Date.now() };
+      appendMessage(msg, true);
+      textInput.value = ""; textInput.focus();
+      try{ await channelRef.send({ type:"broadcast", event:"message", payload: msg }); }catch(e){ console.error(e); }
+    }
+    document.getElementById("sendBtn").addEventListener("click", sendMessage);
+    textInput.addEventListener("keydown", (e)=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendMessage(); } });
+
+    // Leave
+    document.getElementById("leaveBtn").addEventListener("click", async ()=>{
+      if(channelRef){ try{ await channelRef.unsubscribe(); }catch{} channelRef = null; }
+      if(presenceTimer){ clearInterval(presenceTimer); presenceTimer = null; }
+      setPresence("–");
+      toggleUI(false);
     });
   </script>
 </body>
