@@ -280,7 +280,12 @@ const rooms = ["5a","5b","6a","6b","7a","7b","8a","8b","9a","9b"];
 
       const chName = "room:" + currentRoom;
       const channelOptions = { config: { broadcast: { self: true }, presence: { key: nick + ":" + (Math.random().toString(36).slice(2,7)) } } };
-      const ch = client.channel(chName, channelOptions);
+      
+const ch = client.channel(chName, channelOptions);
+
+ch.on("presence", { event: "sync" }, () => { try { renderPresence(ch.presenceState()); } catch(_){} });
+ch.on("presence", { event: "join" }, () => { try { renderPresence(ch.presenceState()); } catch(_){} });
+ch.on("presence", { event: "leave" }, () => { try { renderPresence(ch.presenceState()); } catch(_){} });
 console.log('[JOIN]', ch?.topic || '(no-topic)');
 channelRef = ch;
 
@@ -306,6 +311,9 @@ channelRef = ch;
 
     // Send
     async function sendMessage(){
+  // Beispiel: Punktevergabe bei Nachricht
+  // await updateMyPoints(+1); // Kommentar entfernen, um bei jeder Nachricht +1 zu vergeben
+
       const text = textInput.value.trim();
       if(!text || !channelRef) return;
       const msg = { nick: nickname, text, ts: Date.now() };
@@ -788,6 +796,81 @@ channelRef.send({ type:"broadcast", event: CHAT_EVENT, payload: msg }); }catch(e
   }catch(e){
     console.error("[neti:v11 persist+purge init]", e);
   }
+})();
+</script>
+
+
+<script>
+// ===== Presence & Ranking Helpers (injected) =====
+(function(){
+  if (window.__presenceHelpersInstalled) return;
+  window.__presenceHelpersInstalled = true;
+
+  // Keep a reference to current channel and nickname if available later
+  window.getChannelRef = () => (window.channelRef || window.ch || window.channel || null);
+
+  // Simple HTML escaping
+  window.escapeHTML = function(s){
+    return String(s ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  };
+
+  // Render ranking from presenceState()
+  window.renderPresence = function(state){
+    try {
+      if (!state) {
+        const cref = window.getChannelRef();
+        state = cref && cref.presenceState ? cref.presenceState() : {};
+      }
+      const rows = [];
+      Object.values(state).forEach(arr => {
+        (arr||[]).forEach(meta => {
+          if (meta && meta.nick) {
+            rows.push({ nick: meta.nick, points: Number(meta.points||0) });
+          }
+        });
+      });
+
+      // Group by nick (max points per nick to avoid multi-tabs doubling)
+      const byNick = new Map();
+      for (const r of rows){
+        const cur = byNick.get(r.nick) ?? Number.NEGATIVE_INFINITY;
+        byNick.set(r.nick, Math.max(cur, r.points));
+      }
+      const list = [...byNick.entries()].map(([nick, points])=>({nick, points}))
+                   .sort((a,b)=> b.points - a.points);
+
+      const container = document.getElementById("ranking");
+      if (container){
+        container.innerHTML = list.length ?
+          list.map((r,i)=>`<div class="rank-row"><span class="rank">${i+1}.</span> <span class="nick">${escapeHTML(r.nick)}</span> <span class="pts">${r.points}</span></div>`).join("") :
+          `<div class="rank-empty">Noch niemand in der Rangliste</div>`;
+      }
+
+      // Online count = number of presence metas (not grouped)
+      const onlineEl = document.getElementById("onlineCount");
+      if (onlineEl) onlineEl.textContent = String(rows.length);
+    } catch(e){
+      console.warn("renderPresence error", e);
+    }
+  };
+
+  // Points helper that re-tracks meta so others see updates
+  window.myPoints = typeof window.myPoints === "number" ? window.myPoints : 0;
+  window.updateMyPoints = async function(delta){
+    try {
+      window.myPoints = Math.max(0, (window.myPoints||0) + Number(delta||0));
+      const cref = window.getChannelRef();
+      if (cref && typeof cref.track === "function"){
+        // Try to reuse global nick/currentRoom if present
+        const nick = (window.nick || window.nickname || window.currentNick || "User");
+        await cref.track({ nick, points: window.myPoints });
+        // Optimistic local update
+        window.renderPresence(cref.presenceState && cref.presenceState());
+      }
+    } catch(e){
+      console.warn("updateMyPoints error", e);
+    }
+  };
 })();
 </script>
 
