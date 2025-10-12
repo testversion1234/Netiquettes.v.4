@@ -257,5 +257,43 @@
   })();
 })();
 </script>
+
+<script>
+// --- Auto-Join: übergibt Raum & Name von der Index-Seite an die Challenge-Seite ---
+(function(){
+  function $(id){ return document.getElementById(id); }
+  function setRO(el){
+    if(!el) return;
+    el.readOnly = true;
+    el.style.opacity = "0.75";
+    el.style.cursor = "not-allowed";
+  }
+  function sanitize(s){
+    return String(s||"").trim().slice(0,24);
+  }
+
+  // Warten bis DOM + Hauptscript bereit sind
+  window.addEventListener("load", function(){
+    var params = new URLSearchParams(location.search);
+    var pRoom = params.get("cls");
+    var pName = params.get("nick");
+
+    var room = sanitize(pRoom || localStorage.getItem("netiq.room") || "");
+    var name = sanitize(pName || localStorage.getItem("netiq.name") || "");
+
+    var cls = $("cls");
+    var nick = $("nick");
+    var btn = $("joinBtn") || $("openChallenge");
+
+    if (room) { if (cls) cls.value = room; try { localStorage.setItem("netiq.room", room); } catch(e){} setRO(cls); }
+    if (name) { if (nick) nick.value = name; try { localStorage.setItem("netiq.name", name); } catch(e){} setRO(nick); }
+
+    // Wenn beides da ist, automatisch "Starten" klicken (nach kleinem Delay, damit Listener gesetzt sind)
+    if (room && name && btn){
+      setTimeout(function(){ btn.click(); }, 80);
+    }
+  });
+})();
+</script>
 </body>
 </html>
