@@ -73,7 +73,25 @@
     .footer .banner{width:320px;max-width:95%;border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.12)}
     .qr{text-align:center;margin:18px 0 0}
     .qr img{width:260px;max-width:80%;height:auto;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.12)}
-  </style>
+  
+/* Live leaderboard panel */
+#livePanel{
+  position:fixed; right:18px; top:140px; width:320px; max-height:70vh;
+  background:#fff; border:1px solid #e5e7eb; border-radius:14px;
+  box-shadow:0 18px 50px rgba(0,0,0,.10); padding:12px;
+  display:flex; flex-direction:column; gap:10px; z-index:50;
+}
+#livePanel h3{ margin:4px 0 0; font-size:1rem }
+#lbList{ overflow:auto; max-height:48vh; }
+#livePanel .rowy{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#livePanel .name{ font-weight:600; color:#111827 }
+#livePanel .pts{ font-variant-numeric: tabular-nums; }
+#livePanel .meTag{ background:#eef2ff; color:#1e3a8a; padding:2px 6px; border-radius:999px; font-size:11px; border:1px solid #c7d2fe }
+@media (max-width: 980px){
+  #livePanel{ position:static; width:auto; max-width:980px; margin:0 16px 18px; }
+}
+    
+</style>
 </head>
 <body>
   <header>
@@ -134,7 +152,7 @@
       <section class="chat" id="chat" style="display:none">
         <div class="chat-head">
           <div class="tag">Raum: <span id="roomTag">5a</span></div>
-          <div class="presence" id="presenceInfo">Online: –</div><div class="presence" id="pointsInfo" style="margin-left:8px">Punkte: 0</div>
+          <div class="presence" id="presenceInfo">Online: –</div><div class="presence" id="pointsInfo">Punkte: 0</div>
           <button id="leaveBtn" class="leave" title="Raum verlassen">Raum verlassen</button>
         </div>
         <div id="messages" class="messages" aria-live="polite"></div>
@@ -284,18 +302,8 @@
     });
 
     // Send
-    async function sendMessage(){
-      const text = textInput.value.trim();
-      if(!text || !channelRef) return;
-      const msg = { nick: nickname, text, ts: Date.now() };
-      appendMessage(msg, true);
-      textInput.value = ""; textInput.focus();
-      try{ await channelRef.send({ type:"broadcast", event:"message", payload: msg }); }catch(e){ console.error(e); }
-    }
-    sendBtn.addEventListener("click", sendMessage);
-    textInput.addEventListener("keydown", (e)=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendMessage(); } });
-
-    // Leave
+    /* Basic sendMessage disabled — NETI v9 moderation wrapper handles sending. */
+// Leave
     leaveBtn.addEventListener("click", async ()=>{
       if(channelRef){ try{ await channelRef.unsubscribe(); }catch{} channelRef = null; }
       if(presenceTimer){ clearInterval(presenceTimer); presenceTimer = null; }
@@ -304,19 +312,43 @@
     });
   </script>
 
-<!-- === NETI WRAPPER v2 (Event-Capture; Join/Subscribe unangetastet) === -->
+<!-- === NETI v9 (einziger Wrapper: Moderation + Punkte + Live-Ranking, robust) === -->
 <script>
 (function(){
   try{
-    var pointsEl = document.getElementById("pointsInfo");
-    var textInput = window.textInput || document.getElementById("text");
-    var sendBtn = window.sendBtn || document.getElementById("sendBtn");
-    var messagesEl = document.getElementById("messages");
-    var nickname = window.nickname;
+    // Mount live panel
+    (function(){
+      if(document.getElementById("livePanel")) return;
+      var p = document.createElement("div");
+      p.id = "livePanel";
+      p.innerHTML = '<div class="rowy"><h3>Rangliste (live)</h3><span class="meTag">Meine Punkte: <span id="myPts">0</span></span></div><div id="lbList"></div>';
+      document.body.appendChild(p);
+    })();
+
+    function query(elId){ return document.getElementById(elId); }
+    function headerPointsEl(){ return query("pointsInfo"); }
+    function myNick(){
+      var n = (window.nickname) || (query("nick") && query("nick").value) || "Ich";
+      return n;
+    }
 
     var myPoints = 0;
-    function setPoints(d){ myPoints = Math.max(0, myPoints + d); if(pointsEl){ pointsEl.textContent = "Punkte: " + myPoints; } }
 
+    function refreshPointsUI(){
+      var h = headerPointsEl(); if(h){ h.textContent = "Punkte: " + myPoints; }
+      var mp = query("myPts"); if(mp){ mp.textContent = myPoints; }
+    }
+    function pushPresence(){
+      if(window.channelRef && channelRef.track){
+        try{
+          channelRef.track({ nick: myNick(), points: myPoints, room: window.currentRoom||null });
+        }catch(e){}
+      }
+    }
+    function setPoints(d){ myPoints = myPoints + (d||0); refreshPointsUI(); pushPresence(); renderLeaderboard(); }
+    function setPointsAbsolute(v){ myPoints = (v|0); refreshPointsUI(); pushPresence(); renderLeaderboard(); }
+
+    // ===== Utils =====
     function lower(s){ return String(s||'').toLowerCase(); }
     function tokenize(s){
       s = lower(s);
@@ -360,6 +392,7 @@
     }
     function addSystemLine(msg){
       try{
+        var messagesEl = query("messages"); if(!messagesEl) return;
         var wrap=document.createElement("div");
         wrap.className="msg";
         var meta=document.createElement("div"); meta.className="meta"; meta.textContent="System";
@@ -369,25 +402,53 @@
       }catch(e){ console.error("[neti:addSystemLine]", e); }
     }
 
-    // Wortlisten (aus index1-Logik abgeleitet)
+    // ===== Lists & scoring =====
     var BAD_RACIST=["heil hitler","judenschwein","nigger","neger","jude","moslem","kanake","ausländer raus","scheiß türke","scheiss türke","scheiß jude","scheiss jude"];
     var BAD_SEXIST=["hurensohn","fotze","bitch","schlampe","schlampen","hure","wichser"];
     var HOMOPHOB=["homo","lesbisch","lesbe","schwul","schwuchtel"];
     var BAD_RUDE=["arsch","arschloch","bastard","blöd","blödmann","depp","doof","dumm","dummkopf","scheiße","scheisse","spasti","idiot","pissnelke","vollidiot","drecksack","noob","trottel","spinner","steckdosenbefruchter","fick","fuck","penner","hirnlos","loser","versager","peinlich","armselig","witzfigur","freak","banause","lappen","dulli","kacke","kacka","miststück","pisser","kotzbrocken","verpeilt","furz","rotz","kotze","pisse","halt die klappe","halt die fresse","halt die schnauze","reiß die klappe nicht auf","reiß die fresse nicht auf","halts maul","halt's maul","leck mich","verpiss dich","zieh leine"];
+    var POLITE_PHRASES = ["kannst du","könntest du","würdest du","bitte","danke","vielen dank","entschuldige","entschuldigung","gerne","gern geschehen"];
+    var GOOD_WORDS = ["nett","freundlich","lieb","liebnet","höflich","respektvoll","toll","klasse","super","gut gemacht","danke dir","danke schön","sehr nett","ich mag","ich finde das gut"];
 
-    var PENALTY_HATE=-5, PENALTY_RUDE=-1, BONUS_ICH=5, BONUS_OTHER=1;
+    var PENALTY_HATE=-5, PENALTY_RUDE=-1, PENALTY_SPAM=-2, BONUS_ICH=5, BONUS_OTHER=1, BONUS_GOOD=1;
+
+    // ===== Spam =====
+    function hasLongCharRun(s){
+      s = lower(s); var run=1;
+      for(var i=1;i<s.length;i++){ if(s[i]===s[i-1] && s[i].trim()!==''){ run++; if(run>=4) return true; } else run=1; }
+      return false;
+    }
+    function hasWordRun(tokens){
+      if(tokens.length<3) return false; var run=1;
+      for(var i=1;i<tokens.length;i++){ if(tokens[i]===tokens[i-1]){ run++; if(run>=3) return true; } else run=1; }
+      return false;
+    }
+    var recentWords=[];
+    function isRapidRepeat(tokens){
+      var now=Date.now(), main=tokens.length?tokens[0]:'';
+      var keep=[]; for(var i=0;i<recentWords.length;i++){ if(now - recentWords[i].t < 6000) keep.push(recentWords[i]); }
+      recentWords = keep;
+      var count=0; for(var j=0;j<recentWords.length;j++){ if(recentWords[j].w===main) count++; }
+      recentWords.push({w: main, t: now});
+      return count>=2;
+    }
 
     function analyze(msg){
-      var categories=[], notes=[], delta=0;
+      var notes=[], delta=0;
       var lowerMsg=lower(msg), tokens=tokenize(lowerMsg);
       var blocked=false, censored=msg;
 
-      if(containsAnySubstr(lowerMsg,BAD_RACIST)){ categories.push("rassistisch"); delta+=PENALTY_HATE; blocked=true; notes.push("⛔ Rassistisch – nicht gesendet."); }
-      else if(containsAnySubstr(lowerMsg,BAD_SEXIST)){ categories.push("sexistisch"); delta+=PENALTY_HATE; blocked=true; notes.push("⛔ Sexistisch – nicht gesendet."); }
-      else if(containsAnySubstr(lowerMsg,HOMOPHOB)){ categories.push("homophob"); delta+=PENALTY_HATE; blocked=true; notes.push("⛔ Homophob – nicht gesendet."); }
+      if(hasLongCharRun(lowerMsg) || hasWordRun(tokens) || isRapidRepeat(tokens)){
+        delta += PENALTY_SPAM; blocked = true; notes.push("⛔ Spam – nicht gesendet.");
+        return { blocked, text:censored, delta:delta, notes:notes };
+      }
+      if(containsAnySubstr(lowerMsg,BAD_RACIST)){ delta+=PENALTY_HATE; blocked=true; notes.push("⛔ Rassistisch – nicht gesendet."); }
+      else if(containsAnySubstr(lowerMsg,BAD_SEXIST)){ delta+=PENALTY_HATE; blocked=true; notes.push("⛔ Sexistisch – nicht gesendet."); }
+      else if(containsAnySubstr(lowerMsg,HOMOPHOB)){ delta+=PENALTY_HATE; blocked=true; notes.push("⛔ Homophob – nicht gesendet."); }
 
       if(!blocked){
-        if(hasAnyToken(tokens,BAD_RUDE)){ categories.push("unhöflich"); delta+=PENALTY_RUDE;
+        if(hasAnyToken(tokens,BAD_RUDE)){
+          delta+=PENALTY_RUDE;
           censored=censorSingles(censored, BAD_RUDE.filter(function(w){return w.indexOf(' ')==-1;}));
           notes.push("⚠️ Unhöflich – zensiert.");
         }
@@ -395,61 +456,269 @@
         var exc=(msg.match(/!/g)||[]).length, qst=(msg.match(/\?/g)||[]).length;
         if(exc>=3 || qst>=3){ delta+=-1; notes.push("⚠️ Zu viele !!! oder ???."); }
         if((' '+lowerMsg+' ').indexOf(' ich ')!==-1){ delta+=BONUS_ICH; notes.push("✅ Gute Ich‑Botschaft."); }
-        if(containsAnySubstr(lowerMsg,["kannst du","könntest du","würdest du","bitte","danke","vielen dank"])){ delta+=BONUS_OTHER; notes.push("✅ Höflich."); }
+        if(containsAnySubstr(lowerMsg, POLITE_PHRASES)){ delta+=BONUS_OTHER; notes.push("✅ Höflich."); }
+        if(containsAnySubstr(lowerMsg, GOOD_WORDS)){ delta+=BONUS_GOOD; notes.push("✅ Positive Wortwahl."); }
       }
-      return { blocked, text:censored, delta, notes };
+      return { blocked:blocked, text:censored, delta:delta, notes:notes };
     }
 
-    function sendDirect(text){
+    function sendLocal(text){
       try{
-        var nickname = window.nickname || "Unbekannt";
+        var messagesEl = query("messages");
+        if (typeof appendMessage === "function"){
+          appendMessage({ nick: myNick(), text: text, ts: Date.now() }, true);
+        } else if(messagesEl){
+          var wrap=document.createElement("div");
+          wrap.className="msg";
+          var meta=document.createElement("div"); meta.className="meta"; meta.textContent=myNick();
+          var body=document.createElement("div"); body.textContent=text;
+          wrap.appendChild(meta); wrap.appendChild(body);
+          messagesEl.appendChild(wrap); messagesEl.scrollTop=messagesEl.scrollHeight;
+        }
+      }catch(e){ console.error("[neti:sendLocal]", e); }
+    }
+    function sendBroadcast(text){
+      try{
         var channelRef = window.channelRef;
-        if(!channelRef){ return; }
-        var payload = { nick: nickname, text: text, ts: Date.now() };
-        // lokal anzeigen
-        if (typeof appendMessage === "function"){ appendMessage(payload, true); }
-        // broadcasten
-        if(channelRef.send){ channelRef.send({ type:"broadcast", event:"message", payload: payload }); }
-      }catch(e){ console.error("[neti:sendDirect]", e); }
+        if(channelRef && channelRef.send){
+          channelRef.send({ type:"broadcast", event:"message", payload: { nick: myNick(), text: text, ts: Date.now() } });
+        }
+      }catch(e){ console.error("[neti:sendBroadcast]", e); }
     }
 
     function handleSend(e){
       try{
-        if(!textInput) return;
+        var textInput = query("text"); if(!textInput) return;
         var raw=String(textInput.value||"").trim();
         if(!raw) return;
         var res=analyze(raw);
+        e.preventDefault(); e.stopImmediatePropagation();
         if(res.blocked){
-          e.preventDefault(); e.stopImmediatePropagation();
           addSystemLine(res.notes.join(" ") + (res.delta?(" (Score: "+res.delta+")"):""));
           setPoints(res.delta);
           textInput.value=""; if(textInput.focus) textInput.focus();
           return;
         }
-        // zensiert / ok: wir übernehmen das Senden selbst und stoppen Original
-        e.preventDefault(); e.stopImmediatePropagation();
-        sendDirect(res.text);
+        sendLocal(res.text);
+        sendBroadcast(res.text);
         setPoints(res.delta);
         if(res.notes.length){ addSystemLine(res.notes.join(" ") + (res.delta?(" (Score: "+res.delta+")"):"")); }
         textInput.value=""; if(textInput.focus) textInput.focus();
-      }catch(err){
-        console.error("[neti:handleSend]", err);
-      }
+      }catch(err){ console.error("[neti:handleSend]", err); }
     }
 
-    if(sendBtn){ sendBtn.addEventListener("click", handleSend, true /* capture */); }
-    if(textInput){
-      textInput.addEventListener("keydown", function(ev){
-        if(ev.key==="Enter" && !ev.shiftKey){
-          handleSend(ev);
+    // Bind capture listeners once
+    (function bindHandlers(){
+      var sendBtn = query("sendBtn"); var textInput = query("text");
+      if(sendBtn){ sendBtn.addEventListener("click", handleSend, true); }
+      if(textInput){
+        textInput.addEventListener("keydown", function(ev){
+          if(ev.key==="Enter" && !ev.shiftKey){ handleSend(ev); }
+        }, true);
+      }
+    })();
+
+    // Leaderboard
+    function escapeHTML(s){ return String(s).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+    function renderLeaderboard(){
+      var listEl = query("lbList"); if(!listEl){ return; }
+      if(!window.channelRef){
+        listEl.innerHTML = '<div class="rowy"><div><strong>1.</strong> <span class="name">'+escapeHTML(myNick())+'</span> <span class="meTag">ich</span></div><div class="pts">'+myPoints+'</div></div>';
+        return;
+      }
+      try{
+        var state = channelRef.presenceState();
+        var arr = [];
+        for(var key in state){
+          var clients = state[key]||[];
+          for(var i=0;i<clients.length;i++){
+            var m = clients[i].metas && clients[i].metas[0] || {};
+            arr.push({ nick: m.nick || "?", points: (m.points|0) });
+          }
         }
-      }, true /* capture */);
+        if(arr.length===0){ arr.push({ nick: myNick(), points: myPoints }); }
+        arr.sort(function(a,b){ return b.points - a.points; });
+        var me = myNick();
+        var html = arr.map(function(u, idx){
+          var meBadge = (u.nick===me) ? ' <span class="meTag">ich</span>' : '';
+          return '<div class="rowy"><div><strong>'+(idx+1)+'.</strong> <span class="name">'+escapeHTML(u.nick)+'</span>'+meBadge+'</div><div class="pts">'+u.points+'</div></div>';
+        }).join("");
+        listEl.innerHTML = html;
+      }catch(e){ console.error("[neti:renderLeaderboard]", e); }
     }
+
+    function attachPresence(){
+      if(!window.channelRef || window.__neti_lb_v9) return;
+      window.__neti_lb_v9 = true;
+      try{
+        channelRef.on("presence", { event:"sync" }, function(){ renderLeaderboard(); });
+        pushPresence(); renderLeaderboard();
+        setInterval(function(){ pushPresence(); renderLeaderboard(); }, 5000);
+      }catch(e){}
+    }
+
+    // Poll channel; also refresh header points after UI toggles
+    setPointsAbsolute(0);
+    var poll = setInterval(function(){
+      refreshPointsUI();
+      if(window.channelRef){ attachPresence(); clearInterval(poll); }
+    }, 400);
+
+    // React on nickname changes
+    var nickEl = query("nick");
+    if(nickEl){
+      ["change","keyup","input","blur"].forEach(function(evt){
+        nickEl.addEventListener(evt, function(){ pushPresence(); renderLeaderboard(); });
+      });
+    }
+
+  }catch(e){ console.error("[neti:init v9]", e); }
+})();
+</script>
+
+
+<!-- === NETI v10: Auto‑Reset (30 Min Inaktivität) ohne Join-Änderung === -->
+<script>
+(function(){
+  try{
+    var INACTIVE_MS = 30 * 60 * 1000; // 30 Minuten
+    var CHECK_MS = 60 * 1000;         // alle 60s prüfen
+    var RESET_COOLDOWN_MS = 10 * 60 * 1000; // 10 Minuten Cooldown gegen Reset-Sturm
+
+    var lastActivity = Date.now();
+    var lastReset = 0;
+
+    function markActivity(){
+      lastActivity = Date.now();
+      try{
+        if(window.currentRoom){
+          localStorage.setItem("neti:lastActivity:"+window.currentRoom, String(lastActivity));
+        }
+      }catch(e){}
+    }
+    function loadLastActivity(){
+      try{
+        if(window.currentRoom){
+          var v = localStorage.getItem("neti:lastActivity:"+window.currentRoom);
+          if(v){ lastActivity = Math.max(lastActivity, parseInt(v,10)||Date.now()); }
+        }
+      }catch(e){}
+    }
+    function doLocalReset(reason){
+      try{
+        // Chat leeren
+        var messagesEl = document.getElementById("messages");
+        if(messagesEl) messagesEl.innerHTML = "";
+        // Punkte zurücksetzen
+        if(typeof setPointsAbsolute === "function"){ setPointsAbsolute(0); }
+        // Hinweis
+        if(typeof addSystemLine === "function"){
+          addSystemLine("⏱️ Automatischer Reset nach 30 Min. Inaktivität" + (reason? " ("+reason+")":"") + ".");
+        }
+      }catch(e){ console.error("[neti:autoReset:doLocalReset]", e); }
+    }
+    function broadcastAutoReset(){
+      try{
+        if(!window.channelRef || !channelRef.send) return false;
+        channelRef.send({ type: "broadcast", event: "auto", payload: { type:"AUTO_RESET", at: Date.now(), room: window.currentRoom||null } });
+        return true;
+      }catch(e){ console.error("[neti:autoReset:broadcast]", e); return false; }
+    }
+
+    // Empfang von Auto-Events (nur markActivity + Reset, kein Doppel-Append)
+    function attachAutoHooks(){
+      if(!window.channelRef || window.__neti_auto_hooks) return;
+      window.__neti_auto_hooks = true;
+      try{
+        channelRef.on("broadcast", { event:"message" }, function(){ markActivity(); });
+        channelRef.on("presence", { event:"sync" }, function(){ markActivity(); });
+        channelRef.on("broadcast", { event:"auto" }, function(payload){
+          var p = payload && payload.payload || {};
+          if(p && p.type==="AUTO_RESET"){
+            lastReset = Date.now();
+            doLocalReset("Signal");
+            markActivity();
+          }
+        });
+      }catch(e){ console.error("[neti:autoReset:hooks]", e); }
+    }
+
+    // Sende-Interaktionen auch als Aktivität zählen
+    function bindUserActivity(){
+      var sendBtn = document.getElementById("sendBtn");
+      var textInput = document.getElementById("text");
+      if(sendBtn){ sendBtn.addEventListener("click", markActivity, true); }
+      if(textInput){
+        textInput.addEventListener("keydown", function(ev){
+          if(ev.key==="Enter" && !ev.shiftKey){ markActivity(); }
+        }, true);
+        textInput.addEventListener("input", markActivity, true);
+      }
+      window.addEventListener("focus", markActivity);
+      window.addEventListener("mousemove", markActivity, { passive:true });
+      window.addEventListener("touchstart", markActivity, { passive:true });
+    }
+
+    // Periodisch prüfen und ggf. Reset auslösen (ein Client reicht)
+    function startChecker(){
+      setInterval(function(){
+        var now = Date.now();
+        if(now - lastActivity >= INACTIVE_MS && now - lastReset >= RESET_COOLDOWN_MS){
+          // Erst lokal, dann Broadcast (falls möglich)
+          doLocalReset("lokal");
+          if(broadcastAutoReset()){
+            lastReset = now;
+          }
+          // Nach Reset sofort als Aktivität werten, damit nicht direkt erneut ausgelöst wird
+          markActivity();
+        }
+      }, CHECK_MS);
+    }
+
+    // Bootstrap
+    loadLastActivity();
+    bindUserActivity();
+    startChecker();
+
+    // Poll für channelRef, um Hooks zu verbinden
+    var poll = setInterval(function(){
+      if(window.channelRef){
+        attachAutoHooks();
+        clearInterval(poll);
+      }
+    }, 400);
+
   }catch(e){
-    console.error("[neti:init v2]", e);
+    console.error("[neti:autoReset:init]", e);
   }
 })();
 </script>
 
+<script>
+// --- Realtime: empfange neue Nachrichten live aus der Tabelle "messages" ---
+try {
+  if (typeof supabase !== 'undefined' && supabase) {
+    const channel = supabase
+      .channel('public:messages')
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'messages' },
+        (payload) => {
+          // Erwartet: addMessageToChat(row)
+          const row = payload.new || payload.old || payload;
+          if (typeof addMessageToChat === 'function' && row) {
+            addMessageToChat(row);
+          } else {
+            console.log('Realtime payload:', payload);
+          }
+        }
+      )
+      .subscribe((status) => console.log('[Realtime] status:', status));
+  }
+} catch (e) {
+  console.warn('Realtime-Listener konnte nicht initialisiert werden:', e);
+}
+// --- Ende Realtime ---
+
+</script>
 </body>
 </html>
