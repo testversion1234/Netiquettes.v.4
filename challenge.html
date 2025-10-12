@@ -1,261 +1,200 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Netiquette Regeln – Realtime Klassenchat</title>
-<style>
-  :root{--bg:#f6f7fb;--ink:#152238;--muted:#6b7280;--primary:#2563eb;--card:#ffffff;--bubble:#eef2ff;}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-  header{background:var(--primary);color:#fff;padding:16px;text-align:center}
-  header h1{margin:0;font-size:clamp(1.2rem,3.5vw,1.7rem)}
-  main{max-width:960px;margin:16px auto;padding:0 12px 28px}
-  .card{background:var(--card);border-radius:14px;box-shadow:0 8px 26px rgba(0,0,0,.08);padding:14px;margin:12px 0}
-  .row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
-  label{font-weight:600;font-size:.95rem}
-  input{width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:10px;font-size:1rem}
-  input:focus{border-color:#93c5fd;box-shadow:0 0 0 4px rgba(147,197,253,.45);outline:0}
-  button{cursor:pointer;border:0;border-radius:10px;padding:11px 14px;font-weight:700}
-  .primary{background:var(--primary);color:#fff}
-  #leader{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-  .pill{background:var(--bubble);border-radius:999px;padding:6px 10px;font-size:.9rem}
-  .pill.me{background:#d1fae5}
-  #chat{height:340px;overflow:auto;border:1px solid #e5e7eb;border-radius:12px;padding:10px;background:#fff}
-  .msg{margin:8px 0;display:flex;gap:10px}
-  .msg .bubble{padding:8px 12px;border-radius:12px;background:#f3f4f6;max-width:80%}
-  .msg.me{justify-content:flex-end}
-  .msg.me .bubble{background:#e0f2fe}
-  .muted{color:var(--muted);font-size:.85rem}
-  .sendrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
-  .rules{background:#eef6ff;border-left:6px solid #93c5fd;border-radius:12px;padding:12px}
-  .rules h2{margin:.2rem 0 .5rem}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schüler-Chat (5a–10b) – Ready</title>
+  <style>
+    :root { --gap: 14px; --border: #e5e7eb; --muted:#6b7280; --bg:#ffffff; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif; margin: 0; background: #f8fafc; color:#0f172a; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
+    .card { background: var(--bg); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+    .row { display: flex; gap: var(--gap); align-items: center; flex-wrap: wrap; }
+    .muted { color: var(--muted); font-size: .94rem; }
+    .pill { display:inline-block; padding: 6px 10px; border:1px solid var(--border); border-radius: 999px; background: #fff; }
+    label { font-weight: 600; font-size: .95rem; }
+    input[type="text"] { padding: 12px 14px; border:1px solid var(--border); border-radius: 12px; background:#fff; min-width: 200px; }
+    button { padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: #f1f5f9; cursor: pointer; font-weight: 600; }
+    button:hover { background: #e2e8f0; }
+    #viewPick, #viewChat { display: none; }
+    #viewPick.active, #viewChat.active { display: block; }
+    .sliderRow { align-items: center; gap: 16px; }
+    input[type="range"] { width: 280px; accent-color: #0ea5e9; }
+    .seg { display: inline-flex; border:1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .seg button { background:#fff; border:0; padding:10px 16px; }
+    .seg button.active { background:#0ea5e9; color:#fff; }
+    #messages { height: 50vh; overflow:auto; padding-right: 8px; }
+    .line { padding: 8px 0; border-bottom: 1px dashed #e2e8f0; }
+    .line:last-child { border-bottom: 0; }
+    .topbar { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  </style>
 </head>
 <body>
-<header><h1>Netiquette Regeln – Klassenchat</h1></header>
-<main>
-  <div class="card">
-    <div class="row">
-      <div><label for="cls">Klasse / Raum</label><input id="cls" placeholder="z. B. 5a"/></div>
-      <div><label for="nick">Dein Name</label><input id="nick" placeholder="Vorname"/></div>
-      <button id="joinBtn" class="primary">Starten</button>
-    </div>
-    <p class="muted" id="status">Bitte Klasse und Namen setzen.</p>
-    <div id="leader"></div>
+  <div class="wrap">
+    <!-- View 1: Raum wählen -->
+    <section id="viewPick" class="card active">
+      <h2 style="margin:0 0 10px 0;">Raum wählen</h2>
+      <p class="muted" style="margin-top:0;">Wähle Klasse (5–10) über den Schieberegler und A/B per Knopf. Gib deinen Nicknamen ein und starte.</p>
+      <div class="row sliderRow" style="margin-top: 6px;">
+        <label for="gradeSlider">Klasse:</label>
+        <input id="gradeSlider" type="range" min="5" max="10" step="1" value="5">
+        <div id="gradeValue" class="pill">5</div>
+        <div class="seg" role="tablist" aria-label="Klassen-Zug">
+          <button type="button" class="tab active" data-sec="a" aria-selected="true">A</button>
+          <button type="button" class="tab" data-sec="b" aria-selected="false">B</button>
+        </div>
+        <div class="pill" id="previewRoom">Raum: 5a</div>
+      </div>
+
+      <div class="row" style="margin-top: 10px;">
+        <label for="nickInput">Nickname:</label>
+        <input id="nickInput" type="text" placeholder="z. B. Maxi" autocomplete="nickname">
+        <button id="btnEnter" class="right">Raum betreten</button>
+      </div>
+    </section>
+
+    <!-- View 2: Chat -->
+    <section id="viewChat" class="card">
+      <div class="topbar">
+        <div>
+          <strong>Raum:</strong> <span id="roomName" class="pill">—</span>
+          &nbsp;&nbsp;
+          <strong>Nick:</strong> <span id="nickName" class="pill">—</span>
+        </div>
+        <div id="presence" class="muted">Online: —</div>
+        <div class="right">
+          <button id="btnSwitch">Raum wechseln</button>
+        </div>
+      </div>
+
+      <div id="messages" class="card" style="margin-top:14px;"></div>
+
+      <form id="chatForm" class="row card" autocomplete="off" style="margin-top:14px;">
+        <input id="chatInput" type="text" placeholder="Nachricht schreiben …">
+        <button type="submit">Senden</button>
+      </form>
+    </section>
   </div>
 
-  <div class="card">
-    <div id="chat" aria-live="polite"></div>
-    <div class="sendrow">
-      <input id="msg" placeholder="Nachricht schreiben … (Enter sendet)"/>
-      <button id="sendBtn" class="primary">Senden</button>
-    </div>
-    <p class="muted">Hinweis: Echtzeit über Supabase. Bei Verbindungsproblemen bitte Konsole prüfen.</p>
-  </div>
+  <script type="module">
+    // ====== Helpers ======
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+    const clean = (s) => (s == null ? "" : String(s)).trim();
 
-  <div class="card rules">
-    <h2>Netiquette Regeln</h2>
-    <ul>
-      <li>Ich-Form, Nachfragen, Deeskalation, Lob → <b>+1 Punkt</b></li>
-      <li>Beleidigungen, ALL CAPS, Emoji-/!!!-Flut → <b>-1 Punkt</b> (Wörter werden ausgeblendet)</li>
-      <li>Keine rassistischen/sexistischen Ausdrücke.</li>
-    </ul>
-  </div>
-</main>
+    // ====== UI elements ======
+    const viewPick = $("#viewPick");
+    const viewChat = $("#viewChat");
+    const gradeSlider = $("#gradeSlider");
+    const gradeValue = $("#gradeValue");
+    const segButtons = $$(".seg .tab");
+    const previewRoom = $("#previewRoom");
+    const nickInput = $("#nickInput");
+    const btnEnter = $("#btnEnter");
+    const chatForm = $("#chatForm");
+    const chatInput = $("#chatInput");
+    const messages = $("#messages");
+    const roomName = $("#roomName");
+    const nickName = $("#nickName");
+    const presence = $("#presence");
+    const btnSwitch = $("#btnSwitch");
 
-<!-- Supabase CDN -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-(function(){
-  // --------- DOM helpers
-  const $ = id => document.getElementById(id);
-  const cls = $("cls"), nick = $("nick"), status = $("status");
-  const joinBtn = $("joinBtn"), chat = $("chat"), msg = $("msg"), sendBtn = $("sendBtn"), leader = $("leader");
+    // ====== Room selection state ======
+    let section = "a";
+    let grade = 5;
+    let ROOM = "";
+    let NICK = "";
 
-  // --------- Polite / Impolite lists (kurz, erweiterbar)
-  const POLITE = ["bitte","danke","entschuldigung","sorry","gern","gerne","kannst du bitte","könntest du bitte"];
-  const IMPOLITE = ["blöd","dumm","halt die klappe","fresse","scheiße","arsch","idiot","opfer","hure","wichser","fick","hurensohn"];
-  const RACIST = ["kanake","zigeuner","neger"];
-  const SEXIST = ["schlampe","fotze"];
-
-  // --------- Identity
-  let room = localStorage.getItem("netiq.room") || "";
-  let name = localStorage.getItem("netiq.name") || "";
-
-  // --------- Scoring state (lokal pro Raum)
-  let scores = JSON.parse(localStorage.getItem("netiq.scores") || "{}");
-  function ensureBucket(){
-    if(!scores[room]) scores[room] = {};
-    if(!scores[room][name]) scores[room][name] = { score:0, rc:0, sc:0 };
-  }
-  function saveScores(){ localStorage.setItem("netiq.scores", JSON.stringify(scores)); }
-  function renderLeader(){
-    leader.innerHTML = "";
-    if(!room || !scores[room]) return;
-    const arr = Object.entries(scores[room]).map(([n,v])=>({n,...v}));
-    arr.sort((a,b)=>b.score-a.score || a.n.localeCompare(b.n)).slice(0,12).forEach((e,i)=>{
-      const p = document.createElement("div");
-      p.className = "pill" + (e.n===name ? " me": "");
-      p.textContent = `${i+1}. ${e.n}: ${e.score}p`;
-      leader.appendChild(p);
+    // Initialize controls
+    gradeSlider.addEventListener("input", () => {
+      grade = Number(gradeSlider.value);
+      gradeValue.textContent = String(grade);
+      previewRoom.textContent = `Raum: ${grade}${section}`;
     });
-  }
-
-  function updateStatus(){
-    if(room && name){
-      status.textContent = `Aktiv: Raum „${room}“, angemeldet als „${name}“.`;
-    } else {
-      status.textContent = "Bitte Klasse und Namen setzen.";
-    }
-  }
-  function sanitizeName(s){
-    s = String(s||"").trim();
-    s = s.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g,""); // Emojis raus
-    return s.slice(0,24);
-  }
-  function setIdentity(){
-    room = (cls.value||"").trim().slice(0,16);
-    name = sanitizeName(nick.value);
-    if(!room || !name){ alert("Bitte Klasse und Namen eingeben."); return; }
-    localStorage.setItem("netiq.room", room);
-    localStorage.setItem("netiq.name", name);
-    ensureBucket(); saveScores();
-    updateStatus(); renderLeader();
-    msg.focus();
-    // Start realtime after identity
-    sbHistory().then(sbSubscribe);
-  }
-
-  // --------- UI: Messages
-  function addMessage(who, text){
-    const li = document.createElement("div");
-    li.className = "msg" + (who===name ? " me":"");
-    const bubble = document.createElement("div");
-    bubble.className = "bubble";
-    bubble.innerText = `[${who}] ${text}`;
-    li.appendChild(bubble);
-    chat.appendChild(li);
-    chat.scrollTop = chat.scrollHeight;
-  }
-
-  function containsAny(text, list){
-    const t = " " + text.toLowerCase() + " ";
-    return list.some(w => t.includes(" " + w + " "));
-  }
-  function escapeRegex(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-  function censor(text){
-    const lists = [...IMPOLITE, ...RACIST, ...SEXIST].sort((a,b)=>b.length-a.length);
-    let out = " " + text + " ";
-    lists.forEach(w=>{
-      const re = new RegExp(`(\\s)${escapeRegex(w)}(\\s)`, "gi");
-      out = out.replace(re, "$1***$2");
-    });
-    return out.trim();
-  }
-  function scoreMessage(text){
-    const isRacist = containsAny(text, RACIST);
-    const isSexist = containsAny(text, SEXIST);
-    const isImpolite = containsAny(text, IMPOLITE) || isRacist || isSexist;
-    const isPolite = containsAny(text, POLITE);
-    let delta = 0;
-    if(isPolite) delta += 1;
-    if(isImpolite) delta -= 1;
-    ensureBucket();
-    scores[room][name].score += delta;
-    if(isRacist) scores[room][name].rc += 1;
-    if(isSexist) scores[room][name].sc += 1;
-    saveScores();
-    renderLeader();
-    return { delta, isRacist, isSexist, isImpolite, isPolite };
-  }
-
-  // --------- Supabase
-  const SUPABASE_URL = "https://gryhqfsokeqjmraolbgr.supabase.co";
-  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdyeWhxZnNva2Vxam1yYW9sYmdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAxNzQ3OTQsImV4cCI6MjA3NTc1MDc5NH0.nDAVsUiA2zAXq3GnsHeCthDnvSfhMwvnky3gJPYzyFc";
-  let sb = null, realtimeSub = null, seenIds = new Set();
-  function sbInit(){
-    if (sb) return sb;
-    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession:false } });
-    return sb;
-  }
-  async function sbHistory(limit=200){
-    const s = sbInit();
-    if(!room){ return; }
-    const { data, error } = await s.from('nettiquette')
-      .select('id, created_at, content, username, room')
-      .eq('room', room)
-      .order('created_at', { ascending: true })
-      .limit(limit);
-    if(error){ console.warn('History error:', error); return; }
-    data.forEach(row=>{
-      if (!seenIds.has(row.id)) {
-        seenIds.add(row.id);
-        const safe = censor(String(row.content||""));
-        try{ scoreMessage(String(row.content||"")); }catch(_){}
-        addMessage(String(row.username||"Unbekannt"), safe);
-      }
-    });
-  }
-  function sbSubscribe(){
-    const s = sbInit();
-    if (realtimeSub) { try { s.removeChannel(realtimeSub); } catch(e){} }
-    if(!room){ return; }
-    realtimeSub = s.channel('room-nettiquette')
-      .on('postgres_changes', { event:'INSERT', schema:'public', table:'nettiquette', filter:`room=eq.${room}` }, payload => {
-        const row = payload.new || {};
-        if (row && !seenIds.has(row.id)) {
-          seenIds.add(row.id);
-          const safe = censor(String(row.content||""));
-          try{ scoreMessage(String(row.content||"")); }catch(_){}
-          addMessage(String(row.username||"Unbekannt"), safe);
-        }
-      }).subscribe((status)=>{
-        // console.log('Realtime status:', status);
+    segButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        section = btn.dataset.sec;
+        segButtons.forEach(b => {
+          const on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        previewRoom.textContent = `Raum: ${grade}${section}`;
       });
-  }
-  async function sbSend(username, text){
-    const s = sbInit();
-    const { data, error } = await s.from('nettiquette')
-      .insert({ content:String(text||""), username:String(username||"Schüler"), room })
-      .select('id');
-    if(error){ console.error('Insert error:', error); throw error; }
-    if (data && data[0] && data[0].id) seenIds.add(data[0].id);
-  }
+    });
 
-  // --------- Send (optimistisch + DB)
-  async function send(){
-    if(!room || !name){ alert("Bitte zuerst Starten (Klasse & Name)."); return; }
-    const text = (msg.value||"").trim();
-    if(!text) return;
-    // Optimistische Anzeige sofort
-    try{ scoreMessage(text); }catch(_){}
-    const safe = censor(text);
-    addMessage(name, safe);
-    msg.value = "";
-    // In DB schreiben, Realtime verteilt an andere
-    try{
-      await sbSend(name, text);
-    }catch(e){
-      alert("Senden fehlgeschlagen (Supabase). Prüfe RLS/Realtime/Key. Details in Konsole.");
+    // ====== Supabase constants (embedded) ======
+    const SUPABASE_URL = "https://gryhqfsokeqjmraolbgr.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdyeWhxZnNva2Vxam1yYW9sYmdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAxNzQ3OTQsImV4cCI6MjA3NTc1MDc5NH0.nDAVsUiA2zAXq3GnsHeCthDnvSfhMwvnky3gJPYzyFc";
+
+    // ====== Supabase Realtime ======
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/esm/index.js";
+    let sb = null, channel = null;
+
+    function renderLine({nick, text, ts}){
+      const d = document.createElement("div");
+      d.className = "line";
+      const stamp = ts ? new Date(ts).toLocaleTimeString() : "";
+      d.textContent = stamp ? `[${stamp}] ${nick}: ${text}` : `${nick}: ${text}`;
+      messages.appendChild(d);
+      messages.scrollTop = messages.scrollHeight;
     }
-  }
 
-  // --------- Events & Boot
-  joinBtn.addEventListener("click", setIdentity);
-  sendBtn.addEventListener("click", send);
-  msg.addEventListener("keydown", (e)=>{ if(e.key==="Enter") send(); });
+    async function startRealtime(){
+      if (window.__rt_started) return;
+      if (!ROOM || !NICK) return;
+      window.__rt_started = true;
 
-  // Autofill aus localStorage + ggf. direkt verbinden
-  (function init(){
-    if(room) cls.value = room;
-    if(name) nick.value = name;
-    updateStatus(); renderLeader();
-    if(room && name){
-      sbHistory().then(sbSubscribe);
+      sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession:false } });
+      channel = sb.channel(`room:${ROOM}`, { config: { broadcast:{ self:true }, presence:{ key:NICK } } });
+
+      channel.on("broadcast", { event:"msg" }, (payload)=>{
+        const { nick, text, ts } = payload.payload || {};
+        if (text) renderLine({ nick: nick || "?", text, ts: ts || Date.now() });
+      });
+
+      channel.on("presence", { event:"sync" }, ()=>{
+        const state = channel.presenceState();
+        const members = Object.keys(state);
+        presence.textContent = members.length ? `Online: ${members.join(", ")}` : "Online: —";
+      });
+
+      await channel.subscribe((status)=>{ if (status === "SUBSCRIBED") channel.track({ nick:NICK, since:Date.now() }); });
+
+      chatForm.addEventListener("submit", async (ev)=>{
+        ev.preventDefault();
+        const msg = clean(chatInput.value);
+        if (!msg) return;
+        await channel.send({ type:"broadcast", event:"msg", payload:{ room:ROOM, nick:NICK, text:msg, ts:Date.now() } });
+        chatInput.value = "";
+      });
     }
-  })();
-})();
-</script>
+
+    // ====== Enter room ======
+    btnEnter.addEventListener("click", async () => {
+      const nick = clean(nickInput.value);
+      if (!nick) { alert("Bitte Nickname eingeben."); return; }
+      NICK = nick;
+      const sec = document.querySelector('.seg .tab.active')?.dataset.sec || 'a';
+      const val = Number(gradeSlider.value) || 5;
+      ROOM = String(val) + String(sec);
+      roomName.textContent = ROOM;
+      nickName.textContent = NICK;
+      document.title = `[${ROOM} • ${NICK}] Schüler-Chat`;
+      await startRealtime();
+      viewPick.classList.remove("active");
+      viewChat.classList.add("active");
+      chatInput.focus();
+    });
+
+    btnSwitch.addEventListener("click", () => {
+      viewChat.classList.remove("active");
+      viewPick.classList.add("active");
+      window.__rt_started = false;
+      try { channel && channel.unsubscribe(); } catch {}
+    });
+  </script>
 </body>
 </html>
