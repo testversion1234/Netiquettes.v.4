@@ -176,7 +176,9 @@
     const SUPABASE_URL = "https://gryhqfsokeqjmraolbgr.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdyeWhxZnNva2Vxam1yYW9sYmdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAxNzQ3OTQsImV4cCI6MjA3NTc1MDc5NH0.nDAVsUiA2zAXq3GnsHeCthDnvSfhMwvnky3gJPYzyFc";
 
-    const rooms = ["5a","5b","6a","6b","7a","7b","8a","8b","9a","9b"];
+    
+const CHAT_EVENT = "message";
+const rooms = ["5a","5b","6a","6b","7a","7b","8a","8b","9a","9b"];
     let currentRoom = rooms[0];
     let nickname = null;
 
@@ -277,11 +279,12 @@
       if(channelRef){ try{ await channelRef.unsubscribe(); }catch{} channelRef = null; }
 
       const chName = "room:" + currentRoom;
-      const channelOptions = { config: { presence: { key: nick + ":" + (Math.random().toString(36).slice(2,7)) } } };
+      const channelOptions = { config: { broadcast: { self: true }, presence: { key: nick + ":" + (Math.random().toString(36).slice(2,7)) } } };
       const ch = client.channel(chName, channelOptions);
-      channelRef = ch;
+console.log('[JOIN]', ch?.topic || '(no-topic)');
+channelRef = ch;
 
-      ch.on("broadcast", { event:"message" }, (payload)=>{
+      ch.on("broadcast", { event: CHAT_EVENT }, (payload)=>{
         const data = payload.payload || {};
         if(!data.nick || !data.text) return;
         appendMessage({nick: data.nick, text: data.text, ts: data.ts}, data.nick===nickname);
@@ -308,7 +311,8 @@
       const msg = { nick: nickname, text, ts: Date.now() };
       appendMessage(msg, true);
       textInput.value = ""; textInput.focus();
-      try{ await channelRef.send({ type:"broadcast", event:"message", payload: msg }); }catch(e){ console.error(e); }
+      try{ await console.log('[TX] sending broadcast');
+channelRef.send({ type:"broadcast", event: CHAT_EVENT, payload: msg }); }catch(e){ console.error(e); }
     }
     sendBtn.addEventListener("click", sendMessage);
     textInput.addEventListener("keydown", (e)=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendMessage(); } });
@@ -491,7 +495,7 @@
       try{
         var channelRef = window.channelRef;
         if(channelRef && channelRef.send){
-          channelRef.send({ type:"broadcast", event:"message", payload: { nick: myNick(), text: text, ts: Date.now() } });
+          channelRef.send({ type:"broadcast", event: CHAT_EVENT, payload: { nick: myNick(), text: text, ts: Date.now() } });
         }
       }catch(e){ console.error("[neti:sendBroadcast]", e); }
     }
@@ -640,7 +644,7 @@
       if(!window.channelRef || window.__neti_auto_hooks) return;
       window.__neti_auto_hooks = true;
       try{
-        channelRef.on("broadcast", { event:"message" }, function(){ markActivity(); });
+        channelRef.on("broadcast", { event: CHAT_EVENT }, function(){ markActivity(); });
         channelRef.on("presence", { event:"sync" }, function(){ markActivity(); });
         channelRef.on("broadcast", { event:"auto" }, function(payload){
           var p = payload && payload.payload || {};
