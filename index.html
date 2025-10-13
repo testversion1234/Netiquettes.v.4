@@ -301,19 +301,8 @@ function setRtStatus(txt, ok){
       ch.on("presence", { event:"sync" }, ()=> refreshPresenceCount());
 
       await ch.subscribe((status)=>{
-      console.log('[RT] subscribe status:', status);
-      setRtStatus(String(status), status==='SUBSCRIBED');
-      
         if(status === "SUBSCRIBED"){
-          ch.track({ user_id: (crypto.randomUUID && crypto.randomUUID()) || Math.random().toString(36).slice(2), nick: nickname, room: currentRoom 
-      if(status!=='SUBSCRIBED'){
-        console.warn('[RT] not subscribed, status=', status);
-      }
-    }).catch((e)=>{ console.warn('[RT] track failed, retrying once', e); setTimeout(()=>ch.track({ user_id: (crypto.randomUUID && crypto.randomUUID()) || Math.random().toString(36).slice(2), nick: nickname, room: currentRoom 
-      if(status!=='SUBSCRIBED'){
-        console.warn('[RT] not subscribed, status=', status);
-      }
-    }).catch(console.error), 500); });
+          ch.track({ user_id: (crypto.randomUUID && crypto.randomUUID()) || Math.random().toString(36).slice(2), nick: nickname, room: currentRoom });
           toggleUI(true);
           messagesEl.innerHTML = "";
           textInput.focus();
@@ -325,15 +314,29 @@ function setRtStatus(txt, ok){
     });
 
     // Send
-    /* Basic sendMessage disabled — NETI v9 moderation wrapper handles sending. */
-// Leave
-    leaveBtn.addEventListener("click", async ()=>{
+    async function sendMessage(){
+      const text = textInput.value.trim();
+      if(!text || !channelRef) return;
+      const msg = { nick: nickname, text, ts: Date.now() };
+      appendMessage(msg, true);
+      textInput.value = ""; textInput.focus();
+      try{ await channelRef.send({ type:"broadcast", event:"message", payload: msg }); }catch(e){ console.error(e); }
+    }
+    document.getElementById("sendBtn").addEventListener("click", sendMessage);
+    textInput.addEventListener("keydown", (e)=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendMessage(); } });
+
+    // Leave
+    document.getElementById("leaveBtn").addEventListener("click", async ()=>{
       if(channelRef){ try{ await channelRef.unsubscribe(); }catch{} channelRef = null; }
       if(presenceTimer){ clearInterval(presenceTimer); presenceTimer = null; }
       setPresence("–");
       toggleUI(false);
     });
   </script>
+</body>
+</html>
+
+</script>
 
 <!-- === NETI v9 (einziger Wrapper: Moderation + Punkte + Live-Ranking, robust) === -->
 <script>
