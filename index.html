@@ -170,7 +170,19 @@
   </div>
 
   <!-- Supabase JS -->
-  <script src="https://unpkg.com/@supabase/supabase-js@2.46.1/dist/umd/supabase.js" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2.46.1/dist/umd/supabase.js" crossorigin="anonymous">
+
+function setRtStatus(txt, ok){
+  try{
+    var el = document.getElementById('rtStatus');
+    if(!el) return;
+    el.textContent = 'RT: ' + txt;
+    el.style.background = ok ? '#dcfce7' : '#fee2e2';
+    el.style.color = ok ? '#166534' : '#991b1b';
+  }catch(e){ console.warn('setRtStatus failed', e); }
+}
+
+</script>
   <script>
     // === Einstellungen ===
     const SUPABASE_URL = "https://gryhqfsokeqjmraolbgr.supabase.co";
@@ -289,8 +301,19 @@
       ch.on("presence", { event:"sync" }, ()=> refreshPresenceCount());
 
       await ch.subscribe((status)=>{
+      console.log('[RT] subscribe status:', status);
+      setRtStatus(String(status), status==='SUBSCRIBED');
+      
         if(status === "SUBSCRIBED"){
-          ch.track({ user_id: (crypto.randomUUID && crypto.randomUUID()) || Math.random().toString(36).slice(2), nick: nickname, room: currentRoom });
+          ch.track({ user_id: (crypto.randomUUID && crypto.randomUUID()) || Math.random().toString(36).slice(2), nick: nickname, room: currentRoom 
+      if(status!=='SUBSCRIBED'){
+        console.warn('[RT] not subscribed, status=', status);
+      }
+    }).catch((e)=>{ console.warn('[RT] track failed, retrying once', e); setTimeout(()=>ch.track({ user_id: (crypto.randomUUID && crypto.randomUUID()) || Math.random().toString(36).slice(2), nick: nickname, room: currentRoom 
+      if(status!=='SUBSCRIBED'){
+        console.warn('[RT] not subscribed, status=', status);
+      }
+    }).catch(console.error), 500); });
           toggleUI(true);
           messagesEl.innerHTML = "";
           textInput.focus();
@@ -302,18 +325,8 @@
     });
 
     // Send
-    async function sendMessage(){
-      const text = textInput.value.trim();
-      if(!text || !channelRef) return;
-      const msg = { nick: nickname, text, ts: Date.now() };
-      appendMessage(msg, true);
-      textInput.value = ""; textInput.focus();
-      try{ await channelRef.send({ type:"broadcast", event:"message", payload: msg }); }catch(e){ console.error(e); }
-    }
-    sendBtn.addEventListener("click", sendMessage);
-    textInput.addEventListener("keydown", (e)=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendMessage(); } });
-
-    // Leave
+    /* Basic sendMessage disabled — NETI v9 moderation wrapper handles sending. */
+// Leave
     leaveBtn.addEventListener("click", async ()=>{
       if(channelRef){ try{ await channelRef.unsubscribe(); }catch{} channelRef = null; }
       if(presenceTimer){ clearInterval(presenceTimer); presenceTimer = null; }
@@ -487,11 +500,31 @@
         }
       }catch(e){ console.error("[neti:sendLocal]", e); }
     }
-    function sendBroadcast(text){
-      try{
-        var channelRef = window.channelRef;
-        if(channelRef && channelRef.send){
-          channelRef.send({ type:"broadcast", event:"message", payload: { nick: myNick(), text: text, ts: Date.now() } });
+    
+function sendBroadcast(text){
+  try{
+    var ch = window.channelRef;
+    if(!ch || !ch.send){
+      console.warn('[RT] no channelRef when sending');
+      setRtStatus('no-chan', false);
+      return;
+    }
+    ch.send({ type:"broadcast", event:"message", payload: { nick: myNick(), text: text, ts: Date.now() } })
+      .then((ack)=>{
+        // Realtime v2 resolves with null; if falsey, still ok
+        console.log('[RT] send ack:', ack);
+        setRtStatus('ok', true);
+      })
+      .catch((err)=>{
+        console.error('[RT] send error:', err);
+        setRtStatus('send-error', false);
+      });
+  }catch(e){
+    console.error('[neti:sendBroadcast]', e);
+    setRtStatus('exception', false);
+  }
+}
+ });
         }
       }catch(e){ console.error("[neti:sendBroadcast]", e); }
     }
@@ -700,89 +733,6 @@
 
   }catch(e){
     console.error("[neti:autoReset:init]", e);
-  }
-})();
-</script>
-
-
-<!-- === NETI v11: Server-Persistenz (Supabase messages) + Server-Löschung beim Auto‑Reset === -->
-<script>
-(function(){
-  try{
-    // Konfiguration
-    var TABLE = "messages";  // Supabase-Tabelle (erstelle: id uuid default gen_random_uuid(), room text, nick text, text text, ts bigint)
-    function sb(){ return (window.supabase || window.SupabaseClient || window.SUPABASE || null) || window.supabase; }
-
-    function nowMs(){ return Date.now(); }
-    function currentNick(){
-      var n = (window.nickname) || ((document.getElementById("nick")||{}).value) || "Ich";
-      return n;
-    }
-    function currentRoom(){ return window.currentRoom || (document.getElementById("roomSelect")||{}).value || null; }
-
-    // Nachricht serverseitig speichern – nur beim Sender
-    async function persistMessage(room, nick, text, ts){
-      try{
-        var cli = sb();
-        if(!cli || !cli.from){ return; }
-        await cli.from(TABLE).insert({ room: room, nick: nick, text: text, ts: ts });
-      }catch(e){ console.warn("[neti:v11 persist]", e); }
-    }
-
-    // Serverseitig löschen (Raum leeren)
-    async function purgeRoom(room){
-      try{
-        var cli = sb();
-        if(!cli || !cli.from){ return; }
-        await cli.from(TABLE).delete().eq("room", room);
-      }catch(e){ console.warn("[neti:v11 purge]", e); }
-    }
-
-    // Hook in bestehende Sende-Pipeline: nach lokalem Senden/Broadcast einfügen
-    (function hookSend(){
-      if(window.__neti_v11_hooked) return; window.__neti_v11_hooked = true;
-      var origSendLocal = window.sendLocal;
-      var origSendBroadcast = window.sendBroadcast;
-      // wrappe sendBroadcast, damit nur der *Sender* speichert
-      window.sendBroadcast = function(text){
-        try{
-          var room = currentRoom();
-          var nick = currentNick();
-          var ts = nowMs();
-          // Speichern (fire & forget)
-          persistMessage(room, nick, text, ts);
-        }catch(e){}
-        if(typeof origSendBroadcast === "function"){ return origSendBroadcast.apply(this, arguments); }
-      };
-      // Fallback: falls nur sendLocal existiert (sehr selten)
-      if(!window.sendBroadcast && typeof origSendLocal === "function"){
-        window.sendLocal = function(text){
-          try{
-            var room = currentRoom();
-            var nick = currentNick();
-            var ts = nowMs();
-            persistMessage(room, nick, text, ts);
-          }catch(e){}
-          return origSendLocal.apply(this, arguments);
-        };
-      }
-    })();
-
-    // Beim Auto-Reset (lokal oder per Signal) zusätzlich **serverseitig löschen**
-    (function hookAutoReset(){
-      if(window.__neti_v11_auto) return; window.__neti_v11_auto = true;
-      var _doLocalReset = window.doLocalReset;
-      window.doLocalReset = function(reason){
-        try{
-          var room = currentRoom();
-          if(room){ purgeRoom(room); }
-        }catch(e){}
-        if(typeof _doLocalReset === "function"){ return _doLocalReset.apply(this, arguments); }
-      };
-    })();
-
-  }catch(e){
-    console.error("[neti:v11 persist+purge init]", e);
   }
 })();
 </script>
